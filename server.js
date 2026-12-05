@@ -31,6 +31,9 @@ const {
   PORT = 3000,
 } = process.env;
 
+// ─── Stream config (YouTube video ID for live embed) ───────────────────────
+let streamConfig = { ytVideoId: '' };
+
 // ─── Startup check ─────────────────────────────────────────────────────────
 console.log('\n── Tip Site starting up ──────────────────────────────');
 console.log(`   StreamElements : ${SE_JWT_TOKEN            ? '✅ configured' : '⬜ not set'}`);
@@ -191,6 +194,9 @@ function renderAdmin(res, { isAuth, wrongPw = false, msg = '' }) {
   if (msg === 'approved0') msgBar = '<div class="msg-bar ok">&#9989; Tip approved (no alert platform configured)</div>';
   if (msg === 'rejected')  msgBar = '<div class="msg-bar no">&#10060; Tip rejected</div>';
   if (msg === 'notfound')  msgBar = '<div class="msg-bar no">&#9888;&#65039; Tip not found (may have expired)</div>';
+  if (msg === 'stream_updated') msgBar = '<div class="msg-bar ok">&#9989; Stream settings updated!</div>';
+
+  const ytId = escHtml(streamConfig.ytVideoId || '');
 
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(`<!DOCTYPE html>
@@ -244,6 +250,18 @@ body{font-family:'Space Grotesk',system-ui,sans-serif;background:var(--bg);color
 .empty-ttl{font-size:18px;font-weight:700;color:var(--text);margin-bottom:8px}
 .signout{text-align:center;padding:28px 20px 8px}
 .signout a{color:var(--muted);font-size:13px;text-decoration:underline}
+.stream-box{margin:16px 16px 0;background:var(--card);border:1.5px solid var(--border2);border-radius:18px;overflow:hidden}
+.stream-box-head{padding:14px 18px 10px;display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+.stream-status{font-size:11px;font-weight:700;padding:3px 10px;border-radius:20px;background:rgba(255,26,46,.15);color:var(--red)}
+.stream-status.live{background:rgba(0,230,118,.15);color:var(--green)}
+.stream-form{padding:14px 18px;display:flex;flex-direction:column;gap:10px}
+.stream-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--text2)}
+.stream-input{background:var(--surface);border:1.5px solid var(--border2);border-radius:11px;padding:11px 14px;color:var(--text);font-size:14px;font-family:inherit;outline:none;width:100%}
+.stream-input:focus{border-color:var(--cyan)}
+.stream-hint{font-size:11px;color:var(--muted);line-height:1.5}
+.stream-row{display:grid;grid-template-columns:1fr auto;gap:8px}
+.stream-btn{background:linear-gradient(135deg,#cc0f20,var(--red));color:#fff;border:none;border-radius:11px;padding:11px 20px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer;white-space:nowrap}
+.stream-clear{background:var(--surface);border:1.5px solid var(--border2);border-radius:11px;padding:10px 16px;font-size:13px;font-weight:600;font-family:inherit;color:var(--muted);cursor:pointer;text-align:center;text-decoration:none;display:block}
 </style>
 </head>
 <body>
@@ -266,6 +284,36 @@ ${msgBar}
 </div>
 
 <div class="panel-wrap">
+
+  <!-- ── Stream Settings ─────────────────────────────── -->
+  <div class="stream-box">
+    <div class="stream-box-head">
+      <span class="sec-title">&#9654; Stream Settings</span>
+      <span class="stream-status${ytId ? ' live' : ''}">${ytId ? '🟢 LIVE' : '⚫ OFFLINE'}</span>
+    </div>
+    <form class="stream-form" method="POST" action="/admin/stream-config">
+      <input type="hidden" name="pw" value="${pw}">
+      <label class="stream-label">YouTube Live Video ID</label>
+      <div class="stream-row">
+        <input class="stream-input" type="text" name="ytVideoId" value="${ytId}"
+          placeholder="e.g. dQw4w9WgXcQ"
+          autocorrect="off" autocapitalize="none">
+        <button class="stream-btn" type="submit">Save</button>
+      </div>
+      <p class="stream-hint">
+        When you go live on YouTube, copy the video ID from the URL:<br>
+        youtube.com/watch?v=<strong style="color:var(--cyan)">THIS_PART</strong><br>
+        Paste it above → viewers see your live stream. Clear it when done.
+      </p>
+    </form>
+    <form method="POST" action="/admin/stream-config" style="padding:0 18px 14px">
+      <input type="hidden" name="pw" value="${pw}">
+      <input type="hidden" name="ytVideoId" value="">
+      <button class="stream-clear" type="submit">&#10005; Clear (stream ended)</button>
+    </form>
+  </div>
+
+  <!-- ── Pending Tips ────────────────────────────────── -->
   <div class="sec-header">
     <span class="sec-title">Pending Tips</span>
     <a class="refresh-link" href="/admin?pw=${pw}">&#8635; Refresh</a>
@@ -559,6 +607,22 @@ app.get('/api/donations', (_req, res) => {
     donations: donationHistory.slice(0, 50),  // most recent 50
     topDonors,
   });
+});
+
+// ─── GET /api/stream-config ───────────────────────────────────────────────
+// Public — viewer page reads the current YouTube video ID.
+app.get('/api/stream-config', (_req, res) => {
+  res.json(streamConfig);
+});
+
+// ─── POST /admin/stream-config ────────────────────────────────────────────
+// Streamer sets the YouTube video ID when going live (or clears it).
+app.post('/admin/stream-config', (req, res) => {
+  const { pw, ytVideoId, redirect } = req.body || {};
+  if (!pw || pw !== ADMIN_PASSWORD) return res.status(401).send('Unauthorized');
+  streamConfig.ytVideoId = (ytVideoId || '').trim();
+  const redir = redirect || `/admin?pw=${encodeURIComponent(pw)}&msg=stream_updated`;
+  res.redirect(redir);
 });
 
 // ─── GET /api/health ──────────────────────────────────────────────────────
