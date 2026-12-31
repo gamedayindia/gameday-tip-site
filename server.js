@@ -32,44 +32,70 @@ const {
 } = process.env;
 
 // ─── Stream config (auto-updated by scraping the public /live page) ────────
-const YT_LIVE_URL = 'https://www.youtube.com/@GAMEDAYHINDIGAMING/live';
-let streamConfig = { ytVideoId: '' };
+const YT_LIVE_URLS = [
+  'https://www.youtube.com/@GAMEDAYHINDIGAMING/live',
+  'https://www.youtube.com/channel/UCu5LMkQhZdVlfNnoBso-nfg/live',
+];
+let streamConfig = { ytVideoId: '', checkedAt: 0, status: 'starting', error: '' };
+
+async function fetchLivePage(url) {
+  const r = await axios.get(url, {
+    timeout: 12000,
+    maxRedirects: 5,
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+      'Accept-Language': 'en-US,en;q=0.9',
+      // Skips YouTube's cookie-consent page, which datacenter IPs often get
+      'Cookie': 'CONSENT=YES+cb; SOCS=CAI',
+    },
+  });
+  return String(r.data || '');
+}
 
 async function pollYoutubeLive() {
-  try {
-    const r = await axios.get(YT_LIVE_URL, {
-      timeout: 10000,
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        'Accept-Language': 'en-US,en;q=0.9',
-      },
-    });
-    const html = r.data || '';
+  streamConfig.checkedAt = Date.now();
+  let lastErr = '';
+  for (const url of YT_LIVE_URLS) {
+    try {
+      const html = await fetchLivePage(url);
 
-    // Only proceed if the page is actually a live stream right now
-    const isLive = html.includes('"isLive":true') || html.includes('"liveBroadcastContent":"live"');
-
-    if (!isLive) {
-      if (streamConfig.ytVideoId) {
-        streamConfig.ytVideoId = '';
-        console.log('📴 YouTube stream ended — hiding embed');
+      if (/consent\.youtube\.com|before you continue to youtube/i.test(html)) {
+        lastErr = 'YouTube returned a consent page';
+        continue;
       }
-      return;
-    }
 
-    // Extract video ID from the canonical <link> tag (most reliable)
-    const canon = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([^"&]{6,20})"/);
-    if (canon) { streamConfig.ytVideoId = canon[1]; }
-    else {
-      // Fallback: grab first 11-char videoId from JSON
-      const jm = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
-      if (jm) streamConfig.ytVideoId = jm[1];
-    }
+      const isLive = html.includes('"isLive":true') || html.includes('"liveBroadcastContent":"live"');
+      if (!isLive) {
+        if (streamConfig.ytVideoId) console.log('📴 YouTube stream ended — hiding embed');
+        streamConfig.ytVideoId = '';
+        streamConfig.status = 'offline';
+        streamConfig.error = '';
+        return;
+      }
 
-    if (streamConfig.ytVideoId) console.log(`📺 YouTube live detected: ${streamConfig.ytVideoId}`);
-  } catch (err) {
-    console.error('⚠️  YouTube live check error:', err.message);
+      let id = '';
+      const canon = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([^"&]{6,20})"/);
+      if (canon) id = canon[1];
+      else {
+        const jm = html.match(/"videoId":"([a-zA-Z0-9_-]{11})"/);
+        if (jm) id = jm[1];
+      }
+      if (id) {
+        if (id !== streamConfig.ytVideoId) console.log(`📺 YouTube live detected: ${id}`);
+        streamConfig.ytVideoId = id;
+        streamConfig.status = 'live';
+        streamConfig.error = '';
+        return;
+      }
+      lastErr = 'Live page found but no video ID in it';
+    } catch (err) {
+      lastErr = err.message;
+    }
   }
+  // Every URL failed: keep the last known state, but record why
+  streamConfig.status = 'error';
+  streamConfig.error = lastErr;
+  console.error('⚠️  YouTube live check failed:', lastErr);
 }
 
 // Poll immediately on startup, then every 60 seconds
@@ -340,7 +366,6 @@ async function alertStreamElements({ donorName, amountINR, message }) {
         amount:   amountINR,
         currency: 'INR',
         message,
-        imported: true,
       },
       { headers: { 'Authorization': `Bearer ${SE_JWT_TOKEN}` } }
     );
