@@ -6,7 +6,7 @@
 <title>GameDay — Tip Page</title>
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700;800&family=Orbitron:wght@700;900&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
 <style>
 /* ═══════════════════════════════════════════
    TOKENS
@@ -199,6 +199,40 @@ input,textarea{font-family:inherit}
 }
 .hero-cta:hover{filter:brightness(1.1);transform:translateY(-2px);box-shadow:0 10px 44px var(--red-glow)}
 .hero-cta svg{width:18px;height:18px;fill:currentColor}
+/* ── New Year neon banner ── */
+.ny{position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;margin-bottom:10px;padding:10px 8px 14px;max-width:100%}
+.ny-l1,.ny-yr{font-family:'Orbitron','Space Grotesk',sans-serif;display:flex;justify-content:center;flex-wrap:nowrap;text-transform:uppercase}
+.ny-l1{font-weight:700;font-size:clamp(15px,3.6vw,26px);letter-spacing:.32em;margin-right:-.32em;gap:0}
+.ny-yr{font-weight:900;font-size:clamp(58px,15vw,118px);line-height:1;letter-spacing:.06em;margin-right:-.06em}
+.ny-l1 i,.ny-yr i{font-style:normal;display:inline-block;opacity:0;animation:nyDrop .8s cubic-bezier(.2,.9,.25,1.25) forwards;animation-delay:calc(var(--i) * .07s + .2s)}
+.ny-l1 i{color:#EAF9FF;text-shadow:0 0 6px rgba(0,200,255,.9),0 0 18px rgba(0,200,255,.6),0 0 36px rgba(0,200,255,.35)}
+.ny-l1 i.sp{width:.5em}
+.ny-yr i{color:#fff;text-shadow:0 0 8px #fff,0 0 18px var(--red),0 0 38px var(--red),0 0 70px rgba(255,26,46,.7)}
+.ny-yr i:nth-child(2),.ny-yr i:nth-child(4){text-shadow:0 0 8px #fff,0 0 18px #FFB400,0 0 38px #FFB400,0 0 70px rgba(255,180,0,.6)}
+.ny-l1.go i,.ny-yr.go i{}
+.ny-yr i:nth-child(3){animation:nyDrop .8s cubic-bezier(.2,.9,.25,1.25) forwards,nyFlicker 6s steps(1) 2.5s infinite;animation-delay:calc(var(--i) * .07s + .2s),0s}
+.ny::after{
+  content:"";display:block;height:2px;width:min(78%,420px);margin-top:12px;border-radius:2px;
+  background:linear-gradient(90deg,transparent,var(--cyan),var(--red),var(--cyan),transparent);
+  background-size:200% 100%;box-shadow:0 0 14px rgba(0,200,255,.7),0 0 24px rgba(255,26,46,.5);
+  opacity:0;animation:nyFade .8s ease 1.4s forwards,nyLine 3.2s linear 1.4s infinite;
+}
+.ny-pulse{animation:nyPulse 3.2s ease-in-out 1.8s infinite}
+.ny-sparks{position:absolute;inset:-6px 0 0;pointer-events:none}
+.ny-sparks b{position:absolute;width:6px;height:6px;border-radius:50%;background:#fff;opacity:0;
+  box-shadow:0 0 8px 2px var(--c,#FFB400);animation:nySpark 2.8s ease-in-out infinite;animation-delay:var(--d,0s)}
+.ny-sparks b:nth-child(3n){--c:var(--cyan)}
+.ny-sparks b:nth-child(3n+1){--c:var(--red)}
+@keyframes nyDrop{0%{opacity:0;transform:translateY(-46px) scale(1.5) rotate(-8deg);filter:blur(6px)}60%{opacity:1}100%{opacity:1;transform:none;filter:none}}
+@keyframes nyPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.25) drop-shadow(0 0 10px rgba(255,26,46,.45))}}
+@keyframes nyFlicker{0%,90%,94%,100%{opacity:1}92%,96%{opacity:.35}}
+@keyframes nyFade{to{opacity:1}}
+@keyframes nyLine{to{background-position:-200% 0}}
+@keyframes nySpark{0%,100%{opacity:0;transform:translateY(8px) scale(.4)}45%{opacity:1;transform:translateY(-6px) scale(1)}75%{opacity:0;transform:translateY(-16px) scale(.5)}}
+@media(prefers-reduced-motion:reduce){
+  .ny-l1 i,.ny-yr i,.ny::after,.ny-sparks b,.ny-pulse{animation:none!important;opacity:1;transform:none;filter:none}
+  .ny-sparks{display:none}
+}
 .live-pill{
   display:inline-flex;align-items:center;gap:7px;
   padding:5px 14px;
@@ -820,6 +854,11 @@ footer strong{color:var(--text2);font-weight:500}
   <div class="hero-grid"></div>
   <div class="hero-scanline"></div>
   <div class="hero-content">
+    <div class="ny" role="img" aria-label="Happy New Year 2027">
+      <div class="ny-sparks" aria-hidden="true"><b style="left:4%;top:38%;--d:0s"></b><b style="left:14%;top:8%;--d:0.5s"></b><b style="left:26%;top:64%;--d:1.1s"></b><b style="left:38%;top:10%;--d:1.7s"></b><b style="left:52%;top:70%;--d:0.3s"></b><b style="left:64%;top:6%;--d:0.9s"></b><b style="left:76%;top:60%;--d:1.5s"></b><b style="left:88%;top:20%;--d:2.1s"></b><b style="left:94%;top:66%;--d:0.2s"></b><b style="left:8%;top:78%;--d:1.3s"></b><b style="left:46%;top:86%;--d:2.3s"></b><b style="left:70%;top:84%;--d:0.7s"></b></div>
+      <div class="ny-l1" aria-hidden="true"><i style="--i:0">H</i><i style="--i:1">A</i><i style="--i:2">P</i><i style="--i:3">P</i><i style="--i:4">Y</i><i class="sp" style="--i:5">&nbsp;</i><i style="--i:6">N</i><i style="--i:7">E</i><i style="--i:8">W</i><i class="sp" style="--i:9">&nbsp;</i><i style="--i:10">Y</i><i style="--i:11">E</i><i style="--i:12">A</i><i style="--i:13">R</i></div>
+      <div class="ny-yr ny-pulse" aria-hidden="true"><i style="--i:14">2</i><i style="--i:15">0</i><i style="--i:16">2</i><i style="--i:17">7</i></div>
+    </div>
     <div class="live-pill"><span class="live-dot"></span>Hindi Gaming Streamer</div>
     <div class="avatar-wrap">
       <div class="avatar-ring"></div>
