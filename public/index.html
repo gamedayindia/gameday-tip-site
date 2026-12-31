@@ -1217,23 +1217,36 @@ function showStreamOrBanner(tab, isLive) {
   }
 }
 
-// YouTube: fetch video ID from server config, show embed if set, banner if not.
+// YouTube: ask the server for the current live video ID (now and every 60 s),
+// show the embed when live, the banner when not.
 (function initYTStatus() {
   const ytFrame = document.getElementById('ytFrame');
-  // Start with banner shown (default state)
+  let currentId = '';
   showStreamOrBanner('yt', false);
 
-  fetch('/api/stream-config')
-    .then(r => r.json())
-    .then(cfg => {
-      const videoId = (cfg.ytVideoId || '').trim();
-      if (videoId) {
-        ytFrame.src = `https://www.youtube.com/embed/${videoId}?autoplay=0&rel=0`;
-        showStreamOrBanner('yt', true);
-      }
-      // No video ID → banner stays shown
-    })
-    .catch(() => {}); // Keep banner on network error
+  function checkYT() {
+    fetch('/api/stream-config', { cache: 'no-store' })
+      .then(r => r.json())
+      .then(cfg => {
+        const videoId = (cfg.ytVideoId || '').trim();
+        if (videoId && videoId !== currentId) {
+          currentId = videoId;
+          ytFrame.src = `https://www.youtube.com/embed/${videoId}?autoplay=0&rel=0&playsinline=1`;
+        }
+        if (!videoId && currentId) {
+          currentId = '';
+          ytFrame.src = 'about:blank';
+        }
+        // Only touch the visible state while the YouTube tab is the active one
+        const ytTabOn = document.getElementById('tabYt').classList.contains('on');
+        _liveState.yt = !!videoId;
+        if (ytTabOn) showStreamOrBanner('yt', !!videoId);
+      })
+      .catch(() => {}); // keep whatever is showing on a network error
+  }
+
+  checkYT();
+  setInterval(checkYT, 60000);
 })();
 
 function switchTab(tab) {
@@ -1259,7 +1272,7 @@ function switchTab(tab) {
     // Show TW side
     if (!tw.src || tw.src === 'about:blank') {
       const p = location.hostname || 'localhost';
-      tw.src = `https://player.twitch.tv/?channel=gamedayislive&parent=${p}&autoplay=false`;
+      tw.src = `https://player.twitch.tv/?channel=gamedayislive&parent=${p}&autoplay=false&muted=true`;
       // Show Twitch banner while loading, switch to iframe after first load
       showStreamOrBanner('tw', false);
       tw.addEventListener('load', () => showStreamOrBanner('tw', true), { once: true });
