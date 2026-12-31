@@ -374,6 +374,20 @@ async function alertStreamElements({ donorName, amountINR, message }) {
     const d = seRes.data || {};
     console.log(`🔔 StreamElements alert fired — ₹${amountINR} from ${donorName}`);
     console.log(`   SE reply: HTTP ${seRes.status} | id=${d._id || '-'} | status=${d.status || '-'} | approved=${d.approved || '-'} | channel=${d.channel || '-'} | provider=${d.provider || '-'} | imported=${process.env.SE_IMPORTED !== 'false'}`);
+    // Diagnostic: ask StreamElements whether it can see the tip + its activity
+    try {
+      const H = { headers: { 'Authorization': `Bearer ${SE_JWT_TOKEN}` }, timeout: 8000 };
+      if (d._id) {
+        const one = await axios.get(`https://api.streamelements.com/kappa/v2/tips/${SE_CHANNEL_ID}/${d._id}`, H);
+        const t = one.data || {};
+        console.log(`   SE check tip: found=${!!t._id} approved=${t.approved} status=${t.status} amount=${t.donation && t.donation.amount} ${t.donation && t.donation.currency}`);
+      }
+      const act = await axios.get(`https://api.streamelements.com/kappa/v2/activities/${SE_CHANNEL_ID}?limit=5&types=tip`, H);
+      const list = Array.isArray(act.data) ? act.data : (act.data && act.data.activities) || [];
+      console.log(`   SE activity feed (tips): ${list.length} recent | newest=${list[0] ? (list[0].data && list[0].data.username) + ' ' + (list[0].data && list[0].data.amount) + ' @' + list[0].createdAt : 'none'} | has_this_tip=${list.some(a => a.activityId === d._id || (a.data && a.data.tipId === d._id))}`);
+    } catch (e) {
+      console.log('   SE check failed:', (e.response && e.response.status) || '', JSON.stringify((e.response && e.response.data) || e.message).slice(0, 200));
+    }
     return true;
   } catch (err) {
     console.error('❌ StreamElements error:', err?.response?.data || err.message);
