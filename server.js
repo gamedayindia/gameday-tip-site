@@ -359,17 +359,20 @@ app.get('/admin', (req, res) => {
 async function alertStreamElements({ donorName, amountINR, message }) {
   if (!SE_JWT_TOKEN || !SE_CHANNEL_ID) return false;
   try {
-    await axios.post(
+    const seRes = await axios.post(
       `https://api.streamelements.com/kappa/v2/tips/${SE_CHANNEL_ID}`,
       {
         user:     { username: donorName, email: 'tip@gameday.live' },
         amount:   amountINR,
         currency: 'INR',
         message,
+        imported: true,
       },
       { headers: { 'Authorization': `Bearer ${SE_JWT_TOKEN}` } }
     );
+    const d = seRes.data || {};
     console.log(`🔔 StreamElements alert fired — ₹${amountINR} from ${donorName}`);
+    console.log(`   SE reply: HTTP ${seRes.status} | id=${d._id || '-'} | status=${d.status || '-'} | approved=${d.approved || '-'} | channel=${d.channel || '-'} | provider=${d.provider || '-'}`);
     return true;
   } catch (err) {
     console.error('❌ StreamElements error:', err?.response?.data || err.message);
