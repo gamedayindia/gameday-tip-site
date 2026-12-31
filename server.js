@@ -366,13 +366,14 @@ async function alertStreamElements({ donorName, amountINR, message }) {
         amount:   amountINR,
         currency: 'INR',
         message,
-        imported: true,
+        // SE_IMPORTED=false in Render env vars → send as a live (non-imported) tip
+        imported: process.env.SE_IMPORTED !== 'false',
       },
       { headers: { 'Authorization': `Bearer ${SE_JWT_TOKEN}` } }
     );
     const d = seRes.data || {};
     console.log(`🔔 StreamElements alert fired — ₹${amountINR} from ${donorName}`);
-    console.log(`   SE reply: HTTP ${seRes.status} | id=${d._id || '-'} | status=${d.status || '-'} | approved=${d.approved || '-'} | channel=${d.channel || '-'} | provider=${d.provider || '-'}`);
+    console.log(`   SE reply: HTTP ${seRes.status} | id=${d._id || '-'} | status=${d.status || '-'} | approved=${d.approved || '-'} | channel=${d.channel || '-'} | provider=${d.provider || '-'} | imported=${process.env.SE_IMPORTED !== 'false'}`);
     return true;
   } catch (err) {
     console.error('❌ StreamElements error:', err?.response?.data || err.message);
